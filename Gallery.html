@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image Gallery</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/dist/tabler-icons.min.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f4f0;
+      color: #1a1a18;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    /* ── Layout ── */
+    .gallery-wrap { max-width: 900px; margin: 0 auto; }
+
+    .gallery-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .gallery-title { font-size: 22px; font-weight: 500; }
+
+    /* ── Filter buttons ── */
+    .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .filter-btn {
+      font-size: 12px;
+      padding: 5px 13px;
+      border-radius: 20px;
+      border: 1px solid #c8c6bc;
+      background: transparent;
+      color: #5f5e5a;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .filter-btn:hover { background: #e8e6e0; color: #1a1a18; }
+    .filter-btn.active {
+      background: #1a1a18;
+      color: #f5f4f0;
+      border-color: #1a1a18;
+    }
+
+    /* ── Image grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+    }
+
+    .card {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 0.5px solid rgba(0,0,0,0.12);
+      cursor: pointer;
+      aspect-ratio: 4 / 3;
+      background: #e8e6e0;
+      transition: transform 0.2s ease;
+    }
+    .card:hover { transform: translateY(-3px); }
+    .card:hover .overlay { opacity: 1; }
+    .card:focus { outline: 2px solid #534AB7; outline-offset: 2px; }
+
+    .card svg { width: 100%; height: 100%; display: block; }
+
+    /* Hover overlay */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.38);
+      opacity: 0;
+      transition: opacity 0.2s;
+      display: flex;
+      align-items: flex-end;
+      padding: 10px;
+    }
+    .card-label { font-size: 11px; font-weight: 500; color: #fff; letter-spacing: 0.02em; }
+
+    /* Category badge */
+    .cat-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-weight: 500;
+    }
+    .cat-nature   { background: #9FE1CB; color: #085041; }
+    .cat-city     { background: #B5D4F4; color: #0C447C; }
+    .cat-abstract { background: #CECBF6; color: #3C3489; }
+    .cat-food     { background: #FAC775; color: #633806; }
+
+    /* ── Lightbox backdrop ── */
+    .lb-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.82);
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s;
+    }
+    .lb-backdrop.open { opacity: 1; pointer-events: all; }
+
+    /* Lightbox box */
+    .lb-box {
+      position: relative;
+      max-width: 560px;
+      width: 90%;
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 0.5px solid rgba(0,0,0,0.15);
+      transform: scale(0.95);
+      transition: transform 0.22s;
+    }
+    .lb-backdrop.open .lb-box { transform: scale(1); }
+
+    .lb-img { width: 100%; aspect-ratio: 4/3; display: block; }
+
+    .lb-footer {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 0.5px solid rgba(0,0,0,0.1);
+      background: #fff;
+    }
+
+    .lb-info { font-size: 13px; color: #5f5e5a; }
+    .lb-info strong { color: #1a1a18; font-weight: 500; }
+
+    .lb-nav { display: flex; gap: 8px; }
+
+    .lb-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 0.5px solid rgba(0,0,0,0.18);
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #1a1a18;
+      font-size: 16px;
+      transition: background 0.15s;
+    }
+    .lb-btn:hover { background: #e8e6e0; }
+
+    .lb-close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.45);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 15px;
+    }
+    .lb-close:hover { background: rgba(0,0,0,0.65); }
+
+    /* Dot indicators */
+    .lb-dots { display: flex; gap: 5px; align-items: center; margin-bottom: 6px; }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #c8c6bc;
+      transition: background 0.15s;
+    }
+    .dot.active { background: #1a1a18; }
+
+    /* Responsive tweaks */
+    @media (max-width: 480px) {
+      .gallery-header { flex-direction: column; align-items: flex-start; }
+      .grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="gallery-wrap">
+  <div class="gallery-header">
+    <h1 class="gallery-title">Gallery</h1>
+    <div class="filter-bar" id="filters">
+      <button class="filter-btn active" data-cat="all">All</button>
+      <button class="filter-btn" data-cat="nature">Nature</button>
+      <button class="filter-btn" data-cat="city">City</button>
+      <button class="filter-btn" data-cat="abstract">Abstract</button>
+      <button class="filter-btn" data-cat="food">Food</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- Lightbox -->
+<div class="lb-backdrop" id="lb" role="dialog" aria-modal="true" aria-label="Image lightbox">
+  <div class="lb-box">
+    <button class="lb-close" id="lb-close" aria-label="Close lightbox">
+      <i class="ti ti-x"></i>
+    </button>
+    <svg class="lb-img" id="lb-svg" viewBox="0 0 560 420" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="lb-footer">
+      <div>
+        <div class="lb-info"><strong id="lb-name"></strong></div>
+        <div class="lb-info" style="margin-top:2px;font-size:11px" id="lb-cat-label"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+        <div class="lb-dots" id="lb-dots"></div>
+        <div class="lb-nav">
+          <button class="lb-btn" id="lb-prev" aria-label="Previous image">
+            <i class="ti ti-chevron-left"></i>
+          </button>
+          <button class="lb-btn" id="lb-next" aria-label="Next image">
+            <i class="ti ti-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ─────────────────────────────────────────
+     SVG drawing functions — one per image.
+     Each receives an <svg> element and
+     sets its innerHTML to draw the scene.
+  ───────────────────────────────────────── */
+
+  function drawNature0(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    el.innerHTML = `
+      <defs>
+        <linearGradient id="gn0" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%"   stop-color="#B5D4F4"/>
+          <stop offset="55%"  stop-color="#9FE1CB"/>
+          <stop offset="100%" stop-color="#3C3489" stop-opacity=".3"/>
+        </linearGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#gn0)"/>
+      <ellipse cx="50%" cy="110%" rx="70%" ry="60%" fill="#0F6E56" opacity=".85"/>
+      <ellipse cx="30%" cy="95%"  rx="35%" ry="45%" fill="#085041"/>
+      <ellipse cx="75%" cy="100%" rx="30%" ry="40%" fill="#1D9E75" opacity=".7"/>
+      <circle  cx="75%" cy="28%"  r="14%"            fill="#FAC775" opacity=".9"/>
+    `;
+  }
+
+  function drawNature1(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    el.innerHTML = `
+      <defs>
+        <linearGradient id="gn1" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%"   stop-color="#E6F1FB"/>
+          <stop offset="45%"  stop-color="#85B7EB"/>
+          <stop offset="100%" stop-color="#1D9E75"/>
+        </linearGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#gn1)"/>
+      <rect y="60%" width="100%" height="40%" fill="#5DCAA5" opacity=".5"/>
+      <rect y="65%" width="100%" height="35%" fill="#085041" opacity=".6"/>
+      <polygon points="10,70 25,40 40,70"   fill="#2C2C2A" opacity=".7"/>
+      <polygon points="30,70 50,30 70,70"   fill="#444441" opacity=".8"/>
+      <polygon points="55,70 75,20 95,70"   fill="#2C2C2A" opacity=".9"/>
+      <circle  cx="50%" cy="22%" r="12%"    fill="#FAC775" opacity=".85"/>
+    `;
+  }
+
+  function drawNature2(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    el.innerHTML = `
+      <defs>
+        <linearGradient id="gn2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%"   stop-color="#B5D4F4"/>
+          <stop offset="60%"  stop-color="#E6F1FB"/>
+          <stop offset="100%" stop-color="#D3D1C7"/>
+        </linearGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#gn2)"/>
+      <rect y="70%" width="100%" height="30%" fill="#888780"/>
+      <rect y="75%" width="100%" height="25%" fill="#5F5E5A"/>
+      <rect y="82%" width="100%" height="18%" fill="#444441"/>
+      <rect y="65%" x="60%" width="40%" height="5%" rx="3" fill="#B4B2A9" opacity=".5"/>
+    `;
+  }
+
+  function drawCity0(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    const buildings = [8,22,36,52,64,76,88].map((x,i) =>
+      `<rect x="${x}%" y="${30+i%3*8}%" width="9%" height="${70-30-i%3*8}%"
+             fill="${i%2 ? '#185FA5' : '#3C3489'}"/>`
+    ).join('');
+    el.innerHTML = `
+      <rect width="100%" height="100%" fill="#2C2C2A"/>
+      <rect y="55%" width="100%" height="45%" fill="#1a1a18"/>
+      ${buildings}
+      <rect y="78%" width="100%" height="4%" fill="#FAC775" opacity=".15"/>
+      <circle cx="15%" cy="18%" r="5%" fill="#FAC775" opacity=".7"/>
+    `;
+  }
+
+  function drawCity1(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    const lines = ['#534AB7','#D85A30','#1D9E75','#185FA5'].map((c,i) =>
+      `<line x1="${15+i*22}%" y1="0%" x2="${15+i*22}%" y2="100%"
+             stroke="${c}" stroke-width="1" opacity=".25"/>`
+    ).join('');
+    el.innerHTML = `
+      <rect width="100%" height="100%" fill="#1a1518"/>
+      <rect y="60%" width="100%" height="40%" fill="#0d1017"/>
+      ${lines}
+      <rect y="60%" width="100%" height="8%" fill="#185FA5" opacity=".2"/>
+      <text x="50%" y="52%" text-anchor="middle"
+            font-size="22" font-family="sans-serif" fill="#FAC775" opacity=".9">bar</text>
+    `;
+  }
+
+  function drawCity2(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    el.innerHTML = `
+      <rect width="100%" height="100%" fill="#0d1017"/>
+      <path d="M0,80 Q30,55 50,80 Q70,105 100,80 L100,100 L0,100Z"
+            fill="#1D9E75" opacity=".2"/>
+      <line x1="0%"  y1="55%" x2="100%" y2="55%" stroke="#FAC775" stroke-width="2" opacity=".6"/>
+      <line x1="0%"  y1="58%" x2="100%" y2="58%" stroke="#D85A30" stroke-width="1" opacity=".4"/>
+      <circle cx="20%" cy="55%" r="3%" fill="#FAC775" opacity=".8"/>
+      <circle cx="80%" cy="55%" r="3%" fill="#FAC775" opacity=".8"/>
+      <rect x="38%" y="35%" width="24%" height="20%" rx="2" fill="#185FA5" opacity=".5"/>
+    `;
+  }
+
+  function drawAbstract0(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    const waves = Array.from({length: 6}, (_,i) =>
+      `<ellipse cx="${15+i*14}%" cy="${50+Math.sin(i)*20}%"
+                rx="8%" ry="${20+i*4}%"
+                fill="white" opacity="${(0.04+i*0.02).toFixed(2)}"/>`
+    ).join('');
+    el.innerHTML = `
+      <defs>
+        <linearGradient id="ga0" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%"   stop-color="#534AB7"/>
+          <stop offset="50%"  stop-color="#D85A30"/>
+          <stop offset="100%" stop-color="#1D9E75"/>
+        </linearGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#ga0)"/>
+      ${waves}
+    `;
+  }
+
+  function drawAbstract1(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    const rings = [40,30,20,12,6].map((r,i) =>
+      `<circle cx="50%" cy="50%" r="${r}%"
+               fill="none" stroke="#AFA9EC"
+               stroke-width="${(1+i*0.5).toFixed(1)}"
+               opacity="${(0.2+i*0.15).toFixed(2)}"/>`
+    ).join('');
+    el.innerHTML = `
+      <rect width="100%" height="100%" fill="#26215C"/>
+      ${rings}
+      <circle cx="50%" cy="50%" r="4%" fill="#FAC775" opacity=".8"/>
+    `;
+  }
+
+  function drawAbstract2(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    const vlines = Array.from({length:7}, (_,i) =>
+      `<line x1="${i*17}%" y1="0" x2="${i*17}%" y2="100%"
+             stroke="#AFA9EC" stroke-width=".5" opacity=".5"/>`
+    ).join('');
+    const hlines = Array.from({length:7}, (_,i) =>
+      `<line x1="0" y1="${i*17}%" x2="100%" y2="${i*17}%"
+             stroke="#AFA9EC" stroke-width=".5" opacity=".5"/>`
+    ).join('');
+    const dots = [[2,2,'#534AB7'],[4,1,'#D85A30'],[1,4,'#1D9E75'],[3,3,'#FAC775'],[5,2,'#F0997B']].map(
+      ([x,y,c]) => `<rect x="${x*17-5}%" y="${y*17-5}%" width="10%" height="10%" rx="4" fill="${c}" opacity=".75"/>`
+    ).join('');
+    el.innerHTML = `
+      <rect width="100%" height="100%" fill="#F1EFE8"/>
+      ${vlines}${hlines}${dots}
+    `;
+  }
+
+  function drawFood0(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    el.innerHTML = `
+      <rect width="100%" height="100%" fill="#F1EFE8"/>
+      <circle cx="50%" cy="52%" r="36%" fill="white" stroke="#D3D1C7" stroke-width="1"/>
+      <circle cx="50%" cy="52%" r="30%" fill="#EAF3DE"/>
+      <circle cx="38%" cy="46%" r="7%"  fill="#D85A30" opacity=".85"/>
+      <circle cx="58%" cy="48%" r="6%"  fill="#FAC775" opacity=".85"/>
+      <circle cx="48%" cy="58%" r="5%"  fill="#1D9E75" opacity=".85"/>
+      <circle cx="55%" cy="58%" r="4%"  fill="#F0997B" opacity=".8"/>
+    `;
+  }
+
+  function drawFood1(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    el.innerHTML = `
+      <rect width="100%" height="100%" fill="#2C2C2A"/>
+      <circle cx="50%" cy="52%" r="32%" fill="#1a1a18" stroke="#888780" stroke-width="1"/>
+      <circle cx="50%" cy="52%" r="26%" fill="#444441"/>
+      <ellipse cx="50%" cy="52%" rx="20%" ry="6%" fill="#B4B2A9" opacity=".5"/>
+      <path d="M50,52 Q55,40 60,52 Q55,35 50,52"
+            fill="white" opacity=".6" transform="scale(1.6) translate(-20,-20)"/>
+      <circle cx="50%" cy="52%" r="3%" fill="white" opacity=".4"/>
+    `;
+  }
+
+  function drawFood2(el) {
+    el.setAttribute('viewBox', '0 0 200 150');
+    const spokes = Array.from({length:8}, (_,i) => {
+      const a = (i / 8) * 2 * Math.PI;
+      const x = (50 + 32 * Math.cos(a)).toFixed(1);
+      const y = (50 + 32 * Math.sin(a)).toFixed(1);
+      return `<line x1="50%" y1="50%" x2="${x}%" y2="${y}%"
+                    stroke="#BA7517" stroke-width="1" opacity=".5"/>`;
+    }).join('');
+    el.innerHTML = `
+      <rect width="100%" height="100%" fill="#FAEEDA"/>
+      <circle cx="50%" cy="50%" r="34%" fill="#EF9F27" opacity=".9"/>
+      <circle cx="50%" cy="50%" r="26%" fill="#FAC775"/>
+      <circle cx="50%" cy="50%" r="14%" fill="#EF9F27"/>
+      ${spokes}
+    `;
+  }
+
+  /* ─────────────────────────────────────────
+     Data — 12 images across 4 categories
+  ───────────────────────────────────────── */
+  const IMGS = [
+    { id:0,  name: "Forest Dawn",   cat: "nature",   fn: drawNature0   },
+    { id:1,  name: "Mountain Lake", cat: "nature",   fn: drawNature1   },
+    { id:2,  name: "Ocean Cliffs",  cat: "nature",   fn: drawNature2   },
+    { id:3,  name: "City Skyline",  cat: "city",     fn: drawCity0     },
+    { id:4,  name: "Neon Street",   cat: "city",     fn: drawCity1     },
+    { id:5,  name: "Bridge Lights", cat: "city",     fn: drawCity2     },
+    { id:6,  name: "Colour Waves",  cat: "abstract", fn: drawAbstract0 },
+    { id:7,  name: "Void Circles",  cat: "abstract", fn: drawAbstract1 },
+    { id:8,  name: "Grid Mesh",     cat: "abstract", fn: drawAbstract2 },
+    { id:9,  name: "Fresh Bowl",    cat: "food",     fn: drawFood0     },
+    { id:10, name: "Coffee Art",    cat: "food",     fn: drawFood1     },
+    { id:11, name: "Citrus Slice",  cat: "food",     fn: drawFood2     },
+  ];
+
+  const CAT_LABELS = { nature:'Nature', city:'City', abstract:'Abstract', food:'Food' };
+
+  /* ─────────────────────────────────────────
+     State
+  ───────────────────────────────────────── */
+  let activeFilter = 'all';
+  let visibleImgs  = IMGS;
+  let lbOpen       = false;
+  let lbIdx        = 0;
+
+  /* ─────────────────────────────────────────
+     Grid rendering
+  ───────────────────────────────────────── */
+  function renderGrid() {
+    visibleImgs = activeFilter === 'all'
+      ? IMGS
+      : IMGS.filter(im => im.cat === activeFilter);
+
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+
+    visibleImgs.forEach((im, i) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', im.name);
+
+      // SVG thumbnail
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.style.cssText = 'width:100%;height:100%;display:block';
+      im.fn(svg);
+      card.appendChild(svg);
+
+      // Hover overlay with title
+      const overlay = document.createElement('div');
+      overlay.className = 'overlay';
+      overlay.innerHTML = `<span class="card-label">${im.name}</span>`;
+      card.appendChild(overlay);
+
+      // Category badge
+      const badge = document.createElement('div');
+      badge.className = `cat-badge cat-${im.cat}`;
+      badge.textContent = CAT_LABELS[im.cat] || im.cat;
+      card.appendChild(badge);
+
+      // Events
+      card.addEventListener('click', () => openLightbox(i));
+      card.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openLightbox(i);
+        }
+      });
+
+      grid.appendChild(card);
+    });
+  }
+
+  /* ─────────────────────────────────────────
+     Lightbox
+  ───────────────────────────────────────── */
+  function openLightbox(i) {
+    lbIdx  = i;
+    lbOpen = true;
+    document.getElementById('lb').classList.add('open');
+    renderLightbox();
+  }
+
+  function closeLightbox() {
+    lbOpen = false;
+    document.getElementById('lb').classList.remove('open');
+  }
+
+  function renderLightbox() {
+    const im = visibleImgs[lbIdx];
+    if (!im) return;
+
+    const lbSvg = document.getElementById('lb-svg');
+    lbSvg.innerHTML = '';
+    im.fn(lbSvg);
+
+    document.getElementById('lb-name').textContent      = im.name;
+    document.getElementById('lb-cat-label').textContent = CAT_LABELS[im.cat] || im.cat;
+
+    // Dots
+    const dots   = document.getElementById('lb-dots');
+    const maxDot = Math.min(visibleImgs.length, 9);
+    dots.innerHTML = Array.from({ length: maxDot }, (_, i) =>
+      `<div class="dot${i === lbIdx ? ' active' : ''}"></div>`
+    ).join('');
+  }
+
+  /* ─────────────────────────────────────────
+     Event listeners
+  ───────────────────────────────────────── */
+
+  // Filter buttons
+  document.getElementById('filters').addEventListener('click', e => {
+    const btn = e.target.closest('[data-cat]');
+    if (!btn) return;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.cat;
+    lbIdx = 0;
+    renderGrid();
+  });
+
+  // Lightbox close
+  document.getElementById('lb-close').addEventListener('click', closeLightbox);
+
+  // Backdrop click to close
+  document.getElementById('lb').addEventListener('click', e => {
+    if (e.target === document.getElementById('lb')) closeLightbox();
+  });
+
+  // Prev / Next buttons
+  document.getElementById('lb-prev').addEventListener('click', () => {
+    lbIdx = (lbIdx - 1 + visibleImgs.length) % visibleImgs.length;
+    renderLightbox();
+  });
+  document.getElementById('lb-next').addEventListener('click', () => {
+    lbIdx = (lbIdx + 1) % visibleImgs.length;
+    renderLightbox();
+  });
+
+  // Keyboard navigation
+  document.addEventListener('keydown', e => {
+    if (!lbOpen) return;
+    if (e.key === 'Escape')      closeLightbox();
+    if (e.key === 'ArrowRight') { lbIdx = (lbIdx + 1) % visibleImgs.length; renderLightbox(); }
+    if (e.key === 'ArrowLeft')  { lbIdx = (lbIdx - 1 + visibleImgs.length) % visibleImgs.length; renderLightbox(); }
+  });
+
+  /* ─────────────────────────────────────────
+     Init
+  ───────────────────────────────────────── */
+  renderGrid();
+</script>
+</body>
+</html>
